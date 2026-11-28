@@ -4,6 +4,7 @@ import 'package:kosfinder/data/models/kos_model.dart';
 import 'package:kosfinder/data/repositories/kos_repository.dart';
 import 'package:kosfinder/presentation/providers/kos_provider.dart';
 import 'package:kosfinder/presentation/screens/about/about_screen.dart';
+import 'package:kosfinder/presentation/screens/detail/detail_kos_screen.dart';
 import 'package:kosfinder/presentation/screens/home/home_screen.dart';
 import 'package:provider/provider.dart';
 
@@ -27,7 +28,7 @@ class FakeKosRepository implements KosRepository {
 }
 
 void main() {
-  final sampleKos = KosModel(
+  final sampleKos1 = KosModel(
     id: 'k1',
     ownerId: 'o1',
     name: 'Kos Sejahtera Singaraja',
@@ -35,6 +36,18 @@ void main() {
     pricePerMonth: 850000.0,
     location: 'Jl. Udayana No. 11',
     facilities: 'WiFi, AC, Kasur',
+    createdAt: DateTime.parse('2026-11-28T00:00:00.000Z'),
+    updatedAt: DateTime.parse('2026-11-28T00:00:00.000Z'),
+  );
+
+  final sampleKos2 = KosModel(
+    id: 'k2',
+    ownerId: 'o2',
+    name: 'Kos Mawar Indah',
+    description: 'Lingkungan asri',
+    pricePerMonth: 600000.0,
+    location: 'Banyuasri',
+    facilities: 'Kamar Mandi Dalam',
     createdAt: DateTime.parse('2026-11-28T00:00:00.000Z'),
     updatedAt: DateTime.parse('2026-11-28T00:00:00.000Z'),
   );
@@ -49,8 +62,11 @@ void main() {
           create: (_) => KosProvider(repository: repository),
         ),
       ],
-      child: const MaterialApp(
-        home: HomeScreen(),
+      child: MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(800, 1600)),
+          child: const HomeScreen(),
+        ),
       ),
     );
   }
@@ -71,7 +87,7 @@ void main() {
     });
 
     testWidgets('Tampilan katalog saat data kos tersedia', (tester) async {
-      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos];
+      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos1];
 
       await tester.pumpWidget(createHomeScreenWithProvider(repository: fakeRepo));
       await tester.pumpAndSettle();
@@ -80,6 +96,75 @@ void main() {
       expect(find.text('Jl. Udayana No. 11'), findsOneWidget);
       expect(find.text('WiFi, AC, Kasur'), findsOneWidget);
       expect(find.text('Rp850.000 / bulan'), findsOneWidget);
+    });
+
+    testWidgets('Pencarian kos berdasarkan nama dan lokasi di HomeScreen', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos1, sampleKos2];
+
+      await tester.pumpWidget(createHomeScreenWithProvider(repository: fakeRepo));
+      await tester.pumpAndSettle();
+
+      // Pastikan kedua kos tampil awalnya
+      expect(find.text('Kos Sejahtera Singaraja'), findsOneWidget);
+      expect(find.text('Kos Mawar Indah'), findsOneWidget);
+
+      // Cari berdasarkan nama "Mawar"
+      await tester.enterText(find.byType(TextField), 'Mawar');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kos Mawar Indah'), findsOneWidget);
+      expect(find.text('Kos Sejahtera Singaraja'), findsNothing);
+
+      // Cari berdasarkan lokasi "Banyuasri"
+      await tester.enterText(find.byType(TextField), 'Banyuasri');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kos Mawar Indah'), findsOneWidget);
+      expect(find.text('Kos Sejahtera Singaraja'), findsNothing);
+
+      // Cari kata kunci yang tidak ada hasil
+      await tester.enterText(find.byType(TextField), 'Zzz123TidakAda');
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tidak Ada Hasil'), findsOneWidget);
+      expect(find.text('Kos Mawar Indah'), findsNothing);
+
+      // Bersihkan teks pencarian
+      await tester.tap(find.byIcon(Icons.clear));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kos Sejahtera Singaraja'), findsOneWidget);
+      expect(find.text('Kos Mawar Indah'), findsOneWidget);
+    });
+
+    testWidgets('Navigasi dari kartu kos ke DetailKosScreen', (tester) async {
+      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos1];
+
+      await tester.pumpWidget(createHomeScreenWithProvider(repository: fakeRepo));
+      await tester.pumpAndSettle();
+
+      // Ketuk kartu kos
+      await tester.tap(find.text('Kos Sejahtera Singaraja'));
+      await tester.pumpAndSettle();
+
+      // Periksa halaman DetailKosScreen
+      expect(find.byType(DetailKosScreen), findsOneWidget);
+      expect(find.text('Dekat Undiksha, nyaman'), findsOneWidget);
+      expect(find.text('WiFi, AC, Kasur'), findsOneWidget);
+
+      // Tekan tombol back
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DetailKosScreen), findsNothing);
+      expect(find.byType(HomeScreen), findsOneWidget);
     });
 
     testWidgets('Tampilan kosong apabila belum ada data kos', (tester) async {
@@ -105,7 +190,7 @@ void main() {
 
       // Reset error dan sediakan data
       fakeRepo.errorToThrow = null;
-      fakeRepo.mockResult = [sampleKos];
+      fakeRepo.mockResult = [sampleKos1];
 
       await tester.tap(find.text('Coba Lagi'));
       await tester.pumpAndSettle();
@@ -115,7 +200,7 @@ void main() {
     });
 
     testWidgets('Navigasi ke AboutScreen dan verifikasi informasi pengembang', (tester) async {
-      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos];
+      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos1];
 
       await tester.pumpWidget(createHomeScreenWithProvider(repository: fakeRepo));
       await tester.pumpAndSettle();
