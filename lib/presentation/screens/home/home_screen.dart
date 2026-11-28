@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/kos_provider.dart';
 import '../about/about_screen.dart';
+import '../detail/detail_kos_screen.dart';
 import 'widgets/kos_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -133,7 +134,17 @@ class _HomeScreenState extends State<HomeScreen> {
               itemCount: provider.kosList.length,
               itemBuilder: (context, index) {
                 final kos = provider.kosList[index];
-                return KosCard(kos: kos);
+                return KosCard(
+                  kos: kos,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => DetailKosScreen(kos: kos),
+                      ),
+                    );
+                  },
+                );
               },
             ),
           );
