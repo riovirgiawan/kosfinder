@@ -45,7 +45,7 @@ void main() {
     ownerId: 'o2',
     name: 'Kos Mawar Indah',
     description: 'Lingkungan asri',
-    pricePerMonth: 600000.0,
+    pricePerMonth: 1500000.0,
     location: 'Banyuasri',
     facilities: 'Kamar Mandi Dalam',
     createdAt: DateTime.parse('2026-11-28T00:00:00.000Z'),
@@ -62,11 +62,8 @@ void main() {
           create: (_) => KosProvider(repository: repository),
         ),
       ],
-      child: MaterialApp(
-        home: MediaQuery(
-          data: const MediaQueryData(size: Size(800, 1600)),
-          child: const HomeScreen(),
-        ),
+      child: const MaterialApp(
+        home: HomeScreen(),
       ),
     );
   }
@@ -133,11 +130,49 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Zzz123TidakAda');
       await tester.pumpAndSettle();
 
-      expect(find.text('Tidak Ada Hasil'), findsOneWidget);
+      expect(find.text('Tidak Ada Kos yang Cocok'), findsOneWidget);
       expect(find.text('Kos Mawar Indah'), findsNothing);
 
       // Bersihkan teks pencarian
       await tester.tap(find.byIcon(Icons.clear));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kos Sejahtera Singaraja'), findsOneWidget);
+      expect(find.text('Kos Mawar Indah'), findsOneWidget);
+    });
+
+    testWidgets('Filter harga via dialog dan integrasi dengan pencarian di HomeScreen', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final fakeRepo = FakeKosRepository()..mockResult = [sampleKos1, sampleKos2];
+
+      await tester.pumpWidget(createHomeScreenWithProvider(repository: fakeRepo));
+      await tester.pumpAndSettle();
+
+      // Ketuk tombol filter harga di sebelah search bar
+      await tester.tap(find.byTooltip('Filter Harga'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Filter Rentang Harga'), findsOneWidget);
+
+      // Masukkan rentang harga max Rp1.000.000 (hanya sampleKos1 850rb yang lolos)
+      final textFields = find.byType(TextField);
+      // textFields index 0: SearchBar (latar belakang), index 1: minPrice, index 2: maxPrice
+      await tester.enterText(textFields.at(2), '1000000');
+      await tester.tap(find.text('Terapkan'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kos Sejahtera Singaraja'), findsOneWidget);
+      expect(find.text('Kos Mawar Indah'), findsNothing);
+      expect(find.byType(Chip), findsOneWidget);
+
+      // Reset filter harga melalui tombol delete pada Chip
+      await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
 
       expect(find.text('Kos Sejahtera Singaraja'), findsOneWidget);

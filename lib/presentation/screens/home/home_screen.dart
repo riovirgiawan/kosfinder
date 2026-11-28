@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/kos_provider.dart';
 import '../about/about_screen.dart';
 import '../detail/detail_kos_screen.dart';
 import 'widgets/kos_card.dart';
+import 'widgets/price_filter_dialog.dart';
 import 'widgets/search_bar_widget.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -25,8 +27,30 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  void _showFilterDialog(BuildContext context, KosProvider provider) {
+    showDialog(
+      context: context,
+      builder: (context) => PriceFilterDialog(
+        initialMinPrice: provider.minPrice,
+        initialMaxPrice: provider.maxPrice,
+        onApply: (min, max) {
+          provider.setPriceFilter(min: min, max: max);
+        },
+        onReset: () {
+          provider.clearPriceFilter();
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final currencyFormatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp',
+      decimalDigits: 0,
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('KosFinder'),
@@ -130,16 +154,59 @@ class _HomeScreenState extends State<HomeScreen> {
 
           return Column(
             children: [
-              SearchBarWidget(
-                onChanged: (query) {
-                  provider.setSearchQuery(query);
-                },
-                onClear: () {
-                  provider.clearSearchQuery();
-                },
+              Row(
+                children: [
+                  Expanded(
+                    child: SearchBarWidget(
+                      onChanged: (query) {
+                        provider.setSearchQuery(query);
+                      },
+                      onClear: () {
+                        provider.clearSearchQuery();
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 16.0),
+                    child: IconButton.filledTonal(
+                      icon: Icon(
+                        provider.isPriceFilterActive
+                            ? Icons.filter_alt
+                            : Icons.filter_alt_outlined,
+                      ),
+                      color: provider.isPriceFilterActive
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                      tooltip: 'Filter Harga',
+                      onPressed: () => _showFilterDialog(context, provider),
+                    ),
+                  ),
+                ],
               ),
+              if (provider.isPriceFilterActive)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                  child: Row(
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.sell_outlined, size: 16),
+                        label: Text(
+                          'Harga: '
+                          '${provider.minPrice != null ? currencyFormatter.format(provider.minPrice) : 'Rp0'} '
+                          '- '
+                          '${provider.maxPrice != null ? currencyFormatter.format(provider.maxPrice) : 'Tak Terhingga'}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                        onDeleted: () {
+                          provider.clearPriceFilter();
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
-                child: provider.isSearchResultEmpty
+                child: provider.isFilterResultEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
@@ -147,13 +214,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(
-                                Icons.search_off,
+                                Icons.filter_list_off,
                                 size: 64,
                                 color: Colors.grey[400],
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                'Tidak Ada Hasil',
+                                'Tidak Ada Kos yang Cocok',
                                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       color: Colors.grey[800],
@@ -161,11 +228,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Tidak ada kos yang cocok dengan kata kunci "${provider.searchQuery}".',
+                                'Tidak ada kos yang sesuai dengan filter atau kata kunci yang dipilih.',
                                 textAlign: TextAlign.center,
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                       color: Colors.grey[600],
                                     ),
+                              ),
+                              const SizedBox(height: 16),
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  provider.resetAllFilters();
+                                },
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('Reset Filter'),
                               ),
                             ],
                           ),

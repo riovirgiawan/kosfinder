@@ -29,7 +29,7 @@ void main() {
       ownerId: 'owner-1',
       name: 'Kos Bunga Melati',
       description: 'Bersih dan nyaman',
-      pricePerMonth: 750000.0,
+      pricePerMonth: 600000.0,
       location: 'Singaraja Pusat',
       facilities: 'WiFi, Kasur',
       createdAt: DateTime.parse('2026-11-28T10:00:00.000Z'),
@@ -41,9 +41,21 @@ void main() {
       ownerId: 'owner-2',
       name: 'Kos Mahasiswa Graha',
       description: 'Dekat kampus',
-      pricePerMonth: 900000.0,
+      pricePerMonth: 1200000.0,
       location: 'Banyuasri Singaraja',
       facilities: 'AC, WiFi',
+      createdAt: DateTime.parse('2026-11-28T10:00:00.000Z'),
+      updatedAt: DateTime.parse('2026-11-28T10:00:00.000Z'),
+    );
+
+    final dummyKos3 = KosModel(
+      id: 'uuid-3',
+      ownerId: 'owner-3',
+      name: 'Kos Eksklusif Melati',
+      description: 'Kamar mandi dalam',
+      pricePerMonth: 2000000.0,
+      location: 'Denpasar',
+      facilities: 'AC, WiFi, Water Heater',
       createdAt: DateTime.parse('2026-11-28T10:00:00.000Z'),
       updatedAt: DateTime.parse('2026-11-28T10:00:00.000Z'),
     );
@@ -62,6 +74,9 @@ void main() {
       expect(provider.isEmpty, isFalse);
       expect(provider.hasError, isFalse);
       expect(provider.searchQuery, isEmpty);
+      expect(provider.minPrice, isNull);
+      expect(provider.maxPrice, isNull);
+      expect(provider.isPriceFilterActive, isFalse);
     });
 
     test('Berhasil mengambil data kos (hasData)', () async {
@@ -89,12 +104,10 @@ void main() {
       fakeRepository.result = [dummyKos1, dummyKos2];
       await provider.fetchKosList();
 
-      // Cari 'bunga' huruf kecil
       provider.setSearchQuery('bunga');
       expect(provider.kosList.length, 1);
       expect(provider.kosList.first.name, 'Kos Bunga Melati');
 
-      // Cari 'MELATI' huruf besar
       provider.setSearchQuery('MELATI');
       expect(provider.kosList.length, 1);
       expect(provider.kosList.first.name, 'Kos Bunga Melati');
@@ -104,29 +117,66 @@ void main() {
       fakeRepository.result = [dummyKos1, dummyKos2];
       await provider.fetchKosList();
 
-      // Cari lokasi 'banyuasri'
       provider.setSearchQuery('banyuasri');
       expect(provider.kosList.length, 1);
       expect(provider.kosList.first.name, 'Kos Mahasiswa Graha');
 
-      // Cari lokasi umum 'Singaraja' cocok untuk kedua kos
       provider.setSearchQuery('Singaraja');
       expect(provider.kosList.length, 2);
+    });
+
+    test('Filter berdasarkan rentang harga (min & max)', () async {
+      fakeRepository.result = [dummyKos1, dummyKos2, dummyKos3];
+      await provider.fetchKosList();
+
+      // Rentang Rp500.000 - Rp1.500.000 (hanya dummyKos1 & dummyKos2)
+      provider.setPriceFilter(min: 500000, max: 1500000);
+      expect(provider.isPriceFilterActive, isTrue);
+      expect(provider.kosList.length, 2);
+      expect(provider.kosList.map((k) => k.id), containsAll(['uuid-1', 'uuid-2']));
+
+      // Rentang tanpa hasil (Rp3.000.000+)
+      provider.setPriceFilter(min: 3000000);
+      expect(provider.kosList, isEmpty);
+      expect(provider.isFilterResultEmpty, isTrue);
+
+      // Reset filter harga
+      provider.clearPriceFilter();
+      expect(provider.isPriceFilterActive, isFalse);
+      expect(provider.kosList.length, 3);
+    });
+
+    test('Kombinasi pencarian teks dan filter rentang harga secara bersamaan', () async {
+      fakeRepository.result = [dummyKos1, dummyKos2, dummyKos3];
+      await provider.fetchKosList();
+
+      // Cari "Melati" -> ada dummyKos1 (600rb) dan dummyKos3 (2jt)
+      provider.setSearchQuery('Melati');
+      expect(provider.kosList.length, 2);
+
+      // Tambahkan filter harga max 1.000.000 -> hanya dummyKos1 yang lolos
+      provider.setPriceFilter(max: 1000000);
+      expect(provider.kosList.length, 1);
+      expect(provider.kosList.first.id, 'uuid-1');
+
+      // Reset semua filter
+      provider.resetAllFilters();
+      expect(provider.searchQuery, isEmpty);
+      expect(provider.isPriceFilterActive, isFalse);
+      expect(provider.kosList.length, 3);
     });
 
     test('Pencarian tanpa hasil dan pengosongan kata kunci', () async {
       fakeRepository.result = [dummyKos1, dummyKos2];
       await provider.fetchKosList();
 
-      // Kata kunci yang tidak cocok
       provider.setSearchQuery('ZzzTidakAdaKos');
       expect(provider.kosList, isEmpty);
-      expect(provider.isSearchResultEmpty, isTrue);
+      expect(provider.isFilterResultEmpty, isTrue);
 
-      // Kosongkan pencarian
       provider.clearSearchQuery();
       expect(provider.kosList.length, 2);
-      expect(provider.isSearchResultEmpty, isFalse);
+      expect(provider.isFilterResultEmpty, isFalse);
     });
 
     test('Berhasil mengambil data tetapi katalog kosong (isEmpty)', () async {

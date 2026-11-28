@@ -18,32 +18,44 @@ class KosProvider extends ChangeNotifier {
   List<KosModel> _kosList = [];
   String? _errorMessage;
   String _searchQuery = '';
+  double? _minPrice;
+  double? _maxPrice;
 
   KosState get state => _state;
   String? get errorMessage => _errorMessage;
   String get searchQuery => _searchQuery;
+  double? get minPrice => _minPrice;
+  double? get maxPrice => _maxPrice;
 
   bool get isLoading => _state == KosState.loading;
   bool get isEmpty => _state == KosState.loaded && _kosList.isEmpty;
   bool get hasData => _state == KosState.loaded && _kosList.isNotEmpty;
   bool get hasError => _state == KosState.error;
+  bool get isPriceFilterActive => _minPrice != null || _maxPrice != null;
 
-  /// Mengembalikan daftar kos setelah diterapkan filter pencarian nama atau lokasi (case-insensitive)
+  /// Mengembalikan daftar kos setelah diterapkan filter pencarian nama/lokasi (case-insensitive)
+  /// dan rentang harga (minPrice & maxPrice) secara in-memory
   List<KosModel> get kosList {
-    if (_searchQuery.trim().isEmpty) {
-      return _kosList;
-    }
-    final query = _searchQuery.toLowerCase().trim();
     return _kosList.where((kos) {
-      final matchesName = kos.name.toLowerCase().contains(query);
-      final matchesLocation = kos.location.toLowerCase().contains(query);
-      return matchesName || matchesLocation;
+      // 1. Filter pencarian
+      final query = _searchQuery.toLowerCase().trim();
+      final matchesSearch = query.isEmpty ||
+          kos.name.toLowerCase().contains(query) ||
+          kos.location.toLowerCase().contains(query);
+
+      // 2. Filter rentang harga
+      final matchesMin = _minPrice == null || kos.pricePerMonth >= _minPrice!;
+      final matchesMax = _maxPrice == null || kos.pricePerMonth <= _maxPrice!;
+
+      return matchesSearch && matchesMin && matchesMax;
     }).toList();
   }
 
-  /// Mengecek apakah hasil pencarian kosong meskipun katalog memiliki data
-  bool get isSearchResultEmpty =>
-      hasData && _searchQuery.trim().isNotEmpty && kosList.isEmpty;
+  /// Mengecek apakah hasil filter/pencarian kosong meskipun katalog aslinya memiliki data
+  bool get isFilterResultEmpty =>
+      hasData &&
+      (_searchQuery.trim().isNotEmpty || isPriceFilterActive) &&
+      kosList.isEmpty;
 
   void setSearchQuery(String query) {
     _searchQuery = query;
@@ -52,6 +64,25 @@ class KosProvider extends ChangeNotifier {
 
   void clearSearchQuery() {
     _searchQuery = '';
+    notifyListeners();
+  }
+
+  void setPriceFilter({double? min, double? max}) {
+    _minPrice = min;
+    _maxPrice = max;
+    notifyListeners();
+  }
+
+  void clearPriceFilter() {
+    _minPrice = null;
+    _maxPrice = null;
+    notifyListeners();
+  }
+
+  void resetAllFilters() {
+    _searchQuery = '';
+    _minPrice = null;
+    _maxPrice = null;
     notifyListeners();
   }
 
