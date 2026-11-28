@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config/app_config.dart';
+import 'data/repositories/auth_repository.dart';
 import 'data/repositories/kos_repository.dart';
+import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/kos_provider.dart';
 import 'presentation/screens/home/home_screen.dart';
 
@@ -32,6 +34,14 @@ class MyApp extends StatelessWidget {
 
     return MultiProvider(
       providers: [
+        Provider<AuthRepository>(
+          create: (_) => AuthRepository(client: client),
+        ),
+        ChangeNotifierProvider<AuthProvider>(
+          create: (context) => AuthProvider(
+            repository: context.read<AuthRepository>(),
+          ),
+        ),
         Provider<KosRepository>(
           create: (_) => KosRepository(client: client),
         ),
