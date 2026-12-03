@@ -39,6 +39,37 @@ class FakeKosRepository implements KosRepository {
         .where((kos) => kos.ownerId == ownerId)
         .toList();
   }
+
+  @override
+  Future<KosModel> createKos({
+    required String ownerId,
+    required String name,
+    String? description,
+    required double pricePerMonth,
+    required String location,
+    required String facilities,
+  }) async {
+    if (delay > Duration.zero) {
+      await Future.delayed(delay);
+    }
+    if (errorToThrow != null) {
+      throw errorToThrow!;
+    }
+    final now = DateTime.now();
+    final created = KosModel(
+      id: 'created-kos-${(mockResult?.length ?? 0) + 1}',
+      ownerId: ownerId,
+      name: name,
+      description: description,
+      pricePerMonth: pricePerMonth,
+      location: location,
+      facilities: facilities,
+      createdAt: now,
+      updatedAt: now,
+    );
+    mockResult = [created, ...(mockResult ?? [])];
+    return created;
+  }
 }
 
 void main() {

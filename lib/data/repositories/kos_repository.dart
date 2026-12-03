@@ -50,4 +50,43 @@ class KosRepository {
           'Gagal mengambil data kos pemilik: $e', e);
     }
   }
+
+  /// Menambahkan data kos baru ke tabel `kos`.
+  /// Nilai [ownerId] diambil dari pengguna yang sedang login dan
+  /// dilindungi oleh RLS Supabase (`auth.uid() = owner_id`).
+  Future<KosModel> createKos({
+    required String ownerId,
+    required String name,
+    String? description,
+    required double pricePerMonth,
+    required String location,
+    required String facilities,
+  }) async {
+    try {
+      final trimmedDescription = description?.trim();
+      final payload = <String, dynamic>{
+        'owner_id': ownerId,
+        'name': name.trim(),
+        'description':
+            (trimmedDescription == null || trimmedDescription.isEmpty)
+                ? null
+                : trimmedDescription,
+        'price_per_month': pricePerMonth,
+        'location': location.trim(),
+        'facilities': facilities.trim(),
+      };
+
+      final response =
+          await _client.from('kos').insert(payload).select().single();
+
+      return KosModel.fromMap(response);
+    } on PostgrestException catch (e) {
+      throw KosRepositoryException(
+        'Gagal menambahkan data kos: ${e.message}',
+        e,
+      );
+    } catch (e) {
+      throw KosRepositoryException('Gagal menambahkan data kos: $e', e);
+    }
+  }
 }

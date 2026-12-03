@@ -27,6 +27,10 @@ class KosProvider extends ChangeNotifier {
   List<KosModel> _ownerKosList = [];
   String? _ownerErrorMessage;
 
+  // --- State aksi tambah kos (KosFormScreen) ---
+  bool _isSubmitting = false;
+  String? _submitErrorMessage;
+
   KosState get state => _state;
   String? get errorMessage => _errorMessage;
   String get searchQuery => _searchQuery;
@@ -49,6 +53,10 @@ class KosProvider extends ChangeNotifier {
   bool get hasOwnerData =>
       _ownerState == KosState.loaded && _ownerKosList.isNotEmpty;
   bool get ownerHasError => _ownerState == KosState.error;
+
+  // --- Getter aksi tambah kos ---
+  bool get isSubmitting => _isSubmitting;
+  String? get submitErrorMessage => _submitErrorMessage;
 
   /// Mengembalikan daftar kos setelah diterapkan filter pencarian nama/lokasi (case-insensitive)
   /// dan rentang harga (minPrice & maxPrice) secara in-memory
@@ -154,6 +162,66 @@ class KosProvider extends ChangeNotifier {
     _ownerState = KosState.initial;
     _ownerKosList = [];
     _ownerErrorMessage = null;
+    _isSubmitting = false;
+    _submitErrorMessage = null;
+    notifyListeners();
+  }
+
+  Future<bool> addKos({
+    required String ownerId,
+    required String name,
+    String? description,
+    required double pricePerMonth,
+    required String location,
+    required String facilities,
+  }) async {
+    if (ownerId.trim().isEmpty) {
+      _submitErrorMessage =
+          'Identitas pemilik tidak valid. Silakan login kembali.';
+      notifyListeners();
+      return false;
+    }
+
+    _isSubmitting = true;
+    _submitErrorMessage = null;
+    notifyListeners();
+
+    try {
+      final createdKos = await repository.createKos(
+        ownerId: ownerId,
+        name: name,
+        description: description,
+        pricePerMonth: pricePerMonth,
+        location: location,
+        facilities: facilities,
+      );
+
+      // Sinkronkan daftar pemilik di memori agar langsung tampil di dashboard
+      _ownerKosList = [createdKos, ..._ownerKosList];
+      if (_ownerState == KosState.initial) {
+        _ownerState = KosState.loaded;
+      }
+
+      // Sinkronkan katalog publik di memori apabila sudah pernah dimuat
+      if (_state == KosState.loaded) {
+        _kosList = [createdKos, ..._kosList];
+      }
+
+      return true;
+    } on KosRepositoryException catch (e) {
+      _submitErrorMessage = e.message;
+      return false;
+    } catch (e) {
+      _submitErrorMessage = 'Terjadi kesalahan tidak terduga: $e';
+      return false;
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
+  void clearSubmitError() {
+    _submitErrorMessage = null;
     notifyListeners();
   }
 }

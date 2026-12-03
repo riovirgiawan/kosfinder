@@ -7,6 +7,7 @@ import '../../providers/kos_provider.dart';
 import '../auth/auth_screen.dart';
 import '../detail/detail_kos_screen.dart';
 import '../home/home_screen.dart';
+import 'kos_form_screen.dart';
 
 class OwnerDashboardScreen extends StatefulWidget {
   const OwnerDashboardScreen({super.key});
@@ -305,7 +306,14 @@ class _OwnerDashboardScreenState extends State<OwnerDashboardScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showPendingFeatureMessage('Tambah Kos'),
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const KosFormScreen(),
+            ),
+          );
+        },
         icon: const Icon(Icons.add),
         label: const Text('Tambah Kos'),
       ),
