@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../providers/kos_provider.dart';
 import '../about/about_screen.dart';
+import '../auth/auth_screen.dart';
 import '../detail/detail_kos_screen.dart';
 import 'widgets/kos_card.dart';
 import 'widgets/price_filter_dialog.dart';
@@ -55,6 +56,18 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('KosFinder'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.person_outline),
+            tooltip: 'Area Pemilik Kos',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AuthScreen(),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.info_outline),
             tooltip: 'Tentang Aplikasi',

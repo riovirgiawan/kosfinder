@@ -17,6 +17,15 @@ class FakeKosRepository implements KosRepository {
     }
     return result ?? [];
   }
+
+  @override
+  Future<List<KosModel>> getOwnerKosList(String ownerId) async {
+    callCount++;
+    if (errorToThrow != null) {
+      throw errorToThrow!;
+    }
+    return (result ?? []).where((kos) => kos.ownerId == ownerId).toList();
+  }
 }
 
 void main() {

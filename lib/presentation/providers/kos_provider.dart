@@ -14,12 +14,18 @@ class KosProvider extends ChangeNotifier {
 
   KosProvider({required this.repository});
 
+  // --- State katalog publik (HomeScreen) ---
   KosState _state = KosState.initial;
   List<KosModel> _kosList = [];
   String? _errorMessage;
   String _searchQuery = '';
   double? _minPrice;
   double? _maxPrice;
+
+  // --- State dashboard pemilik (OwnerDashboardScreen) ---
+  KosState _ownerState = KosState.initial;
+  List<KosModel> _ownerKosList = [];
+  String? _ownerErrorMessage;
 
   KosState get state => _state;
   String? get errorMessage => _errorMessage;
@@ -32,6 +38,17 @@ class KosProvider extends ChangeNotifier {
   bool get hasData => _state == KosState.loaded && _kosList.isNotEmpty;
   bool get hasError => _state == KosState.error;
   bool get isPriceFilterActive => _minPrice != null || _maxPrice != null;
+
+  // --- Getter state dashboard pemilik ---
+  KosState get ownerState => _ownerState;
+  List<KosModel> get ownerKosList => List.unmodifiable(_ownerKosList);
+  String? get ownerErrorMessage => _ownerErrorMessage;
+  bool get isOwnerLoading => _ownerState == KosState.loading;
+  bool get isOwnerEmpty =>
+      _ownerState == KosState.loaded && _ownerKosList.isEmpty;
+  bool get hasOwnerData =>
+      _ownerState == KosState.loaded && _ownerKosList.isNotEmpty;
+  bool get ownerHasError => _ownerState == KosState.error;
 
   /// Mengembalikan daftar kos setelah diterapkan filter pencarian nama/lokasi (case-insensitive)
   /// dan rentang harga (minPrice & maxPrice) secara in-memory
@@ -103,5 +120,40 @@ class KosProvider extends ChangeNotifier {
     } finally {
       notifyListeners();
     }
+  }
+
+  Future<void> fetchOwnerKosList(String ownerId) async {
+    if (ownerId.trim().isEmpty) {
+      _ownerKosList = [];
+      _ownerErrorMessage =
+          'Identitas pemilik tidak valid. Silakan login kembali.';
+      _ownerState = KosState.error;
+      notifyListeners();
+      return;
+    }
+
+    _ownerState = KosState.loading;
+    _ownerErrorMessage = null;
+    notifyListeners();
+
+    try {
+      _ownerKosList = await repository.getOwnerKosList(ownerId);
+      _ownerState = KosState.loaded;
+    } on KosRepositoryException catch (e) {
+      _ownerErrorMessage = e.message;
+      _ownerState = KosState.error;
+    } catch (e) {
+      _ownerErrorMessage = 'Terjadi kesalahan tidak terduga: $e';
+      _ownerState = KosState.error;
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  void clearOwnerKosList() {
+    _ownerState = KosState.initial;
+    _ownerKosList = [];
+    _ownerErrorMessage = null;
+    notifyListeners();
   }
 }
